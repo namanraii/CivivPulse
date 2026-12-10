@@ -43,4 +43,20 @@ def calculate_urgency(title: str, category: str, description: str, severity: str
     )
     
     # Parse the response text as JSON and validate with Pydantic
-    return UrgencyScoreSchema.model_validate_json(response.text)
+    result = UrgencyScoreSchema.model_validate_json(response.text)
+    return result.model_copy(update={"urgency_score": clamp_urgency_score(result.urgency_score)})
+
+
+MIN_URGENCY_SCORE = 1
+MAX_URGENCY_SCORE = 100
+
+
+def clamp_urgency_score(score: int) -> int:
+    """
+    Keep a model-produced urgency score inside the documented 1-100 range.
+
+    The response schema only enforces an integer, so the model can return 0,
+    negative numbers or values above 100. Those would be stored in Firestore
+    and shown as e.g. "150/100" in the UI, so they are clamped to the range.
+    """
+    return max(MIN_URGENCY_SCORE, min(MAX_URGENCY_SCORE, int(score)))
