@@ -17,6 +17,31 @@ class IssueAnalysisSchema(BaseModel):
     severity: str = Field(description="Severity of the issue: 'Low', 'Medium', or 'High'")
     tags: List[str] = Field(description="List of relevant keywords related to the issue")
 
+
+_SEVERITY_MAP = {
+    "low": "Low",
+    "medium": "Medium",
+    "moderate": "Medium",
+    "high": "High",
+    "critical": "High",
+    "severe": "High",
+}
+
+
+def normalize_severity(severity: str) -> str:
+    """
+    Normalize a model-produced severity label to 'Low', 'Medium', or 'High'.
+
+    The response schema only enforces a string, while the frontend styles
+    badges with strict equality checks against 'High' and 'Medium'. Without
+    normalization, values like 'high', 'HIGH', or 'Critical' fall through to
+    the green low-priority style.
+    """
+    if not isinstance(severity, str):
+        return "Low"
+    return _SEVERITY_MAP.get(severity.strip().lower(), "Low")
+
+
 def analyze_issue(image_bytes: bytes, user_description: str = "") -> IssueAnalysisSchema:
     """
     Analyzes a civic issue image and an optional user description using Gemini.
@@ -46,4 +71,5 @@ def analyze_issue(image_bytes: bytes, user_description: str = "") -> IssueAnalys
     )
     
     # Parse the response text as JSON and validate with Pydantic
-    return IssueAnalysisSchema.model_validate_json(response.text)
+    result = IssueAnalysisSchema.model_validate_json(response.text)
+    return result.model_copy(update={"severity": normalize_severity(result.severity)})
